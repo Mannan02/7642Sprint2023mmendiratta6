@@ -1,10 +1,30 @@
-import matplotlib.pyplot
+"""
+TD(λ) Learning Implementation.
+
+This module implements temporal difference learning with eligibility traces
+for predicting state values in a random walk Markov chain, reproducing
+experiments from Sutton's work.
+"""
+
 import matplotlib.pyplot as plt
 import numpy as np
 
 
 def generate_sequence():
-    # [B, C, D, E, F]
+    """
+    Generate a single random walk sequence through states B, C, D, E, F.
+
+    Starting from state D (index 3), the walk proceeds randomly left or right
+    with equal probability until reaching a terminal state (0 or 6).
+
+    Returns
+    -------
+    tuple
+        A tuple containing:
+        - np.ndarray: Sequence of one-hot encoded state vectors (5 states)
+        - int: Reward value (1 if terminal state is 6, 0 otherwise)
+    """
+    # Starting state D corresponds to index 3 in [B, C, D, E, F]
     state = 3
     x = []
     while state != 0 and state != 6:
@@ -24,9 +44,20 @@ def generate_sequence():
 
 
 def fig_3():
+    """
+    Generate Figure 3: RMS error vs lambda for fixed alpha.
+
+    Implements TD(λ) learning to reproduce Sutton's Figure 3, showing
+    the relationship between lambda values and RMS error for a fixed
+    learning rate (alpha=0.001). Uses 100 training sets with 10
+    sequences each.
+
+    The function trains weights until convergence (delta_w < alpha),
+    then plots RMS error against lambda values and saves the result.
+    """
     num_sets = 100
     num_sequences = 10
-    # Sutten uses 100 training sets with 10 sequences each
+    # Sutton uses 100 training sets with 10 sequences each
     training_sets = []
     reward_sets = []
     for _ in range(num_sets):
@@ -49,7 +80,8 @@ def fig_3():
             rms_err = 0
             for i in range(num_sets):
                 w = np.array([1/2, 1/2, 1/2, 1/2, 1/2])
-                delta_w = np.array([1., 0., 0., 0., 0.])  # setting some value so while loop happens
+                # Initialize delta_w to enter while loop
+                delta_w = np.array([1., 0., 0., 0., 0.])
                 while sum(np.abs(delta_w)) > alpha:
                     delta_w = np.array([0., 0., 0., 0., 0.])
                     for j in range(num_sequences):
@@ -59,7 +91,10 @@ def fig_3():
                         for k in range(len(sequence)):
                             et = sequence[k] + lam * et
                             pt = np.dot(w, sequence[k])
-                            pt_plus_1 = z if k == len(sequence) - 1 else np.dot(w, sequence[k+1])
+                            if k == len(sequence) - 1:
+                                pt_plus_1 = z
+                            else:
+                                pt_plus_1 = np.dot(w, sequence[k+1])
                             delta_w += alpha * (pt_plus_1 - pt) * et
                     w += delta_w
                 err = true_prob - w
@@ -71,10 +106,21 @@ def fig_3():
         fig.savefig(f'Curve_{alpha*1000}.jpeg')
         print("Done")
 
+
 def fig_4_and_5():
+    """
+    Generate Figures 4 and 5: RMS error vs alpha and best RMS vs lambda.
+
+    Implements TD(λ) learning to reproduce Sutton's Figures 4 and 5:
+    - Figure 4: RMS error vs learning rate (alpha) for different lambda values
+    - Figure 5: Best RMS error vs lambda across all alpha values
+
+    Uses 100 training sets with 10 sequences each. Updates weights after
+    each sequence (online learning) rather than waiting for convergence.
+    """
     num_sets = 100
     num_sequences = 10
-    # Sutten uses 100 training sets with 10 sequences each
+    # Sutton uses 100 training sets with 10 sequences each
     training_sets = []
     reward_sets = []
     for _ in range(num_sets):
@@ -107,25 +153,34 @@ def fig_4_and_5():
                     for k in range(len(sequence)):
                         et = sequence[k] + lam * et
                         pt = np.dot(w, sequence[k])
-                        pt_plus_1 = z if k == len(sequence) - 1 else np.dot(w, sequence[k+1])
+                        if k == len(sequence) - 1:
+                            pt_plus_1 = z
+                        else:
+                            pt_plus_1 = np.dot(w, sequence[k+1])
                         delta_w += alpha * (pt_plus_1 - pt) * et
                     w += delta_w
                 err = true_prob - w
                 rms_err += np.sqrt(np.sum(np.power(err, 2))/len(w))
             rms_err /= num_sets
             rms_errs[lam].append(rms_err)
+
+    # Generate Figure 4: RMS error vs alpha for different lambda values
     fig, ax = plt.subplots()
     for lam in lams:
         ax.plot(alphas, rms_errs[lam], label=f'lambda = {lam}')
     ax.legend()
-    fig.savefig(f'fig4.jpeg')
+    fig.savefig('fig4.jpeg')
     print("Done")
+
+    # Generate Figure 5: Best RMS error vs lambda
     best_rms_errs = []
     for lam in lams:
         best_rms_errs.append(min(rms_errs[lam]))
     fig, ax = plt.subplots()
     ax.plot(lams, best_rms_errs)
-    fig.savefig(f'fig5.jpeg')
+    fig.savefig('fig5.jpeg')
 
-fig_3()
-fig_4_and_5()
+
+if __name__ == '__main__':
+    fig_3()
+    fig_4_and_5()
